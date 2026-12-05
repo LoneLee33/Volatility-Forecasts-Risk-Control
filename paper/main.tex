@@ -1,0 +1,464 @@
+\documentclass{article}
+
+% Course submission: author names shown, no line numbers ("preprint" option of the NeurIPS 2026 style).
+\usepackage[preprint]{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!60!black}
+
+\input{numbers}   % every number quoted in the text, generated from the result files
+
+% ---------------------------------------------------------------- links (EDIT THESE TWO LINES)
+\newcommand{\videourl}{\textcolor{red}{[VIDEO LINK -- add before submitting]}}
+\newcommand{\codeurl}{\url{https://github.com/LoneLee33/Volatility-Forecasts-Risk-Control}}
+% e.g. \newcommand{\videourl}{\url{https://...}}  and  \newcommand{\codeurl}{\url{https://github.com/...}}
+
+\title{Better Volatility Forecasts Buy Risk Control,\\ Not Returns}
+
+\author{%
+  Lun Li\\
+  University of Pennsylvania\\
+  \textbf{Video (5 min):} \videourl\\
+  \textbf{Code:} \codeurl
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Daily stock returns are close to unpredictable, but the size of the next day's move is not.
+We ask whether models that forecast volatility more accurately also produce better
+volatility-targeted portfolios after transaction costs. Seven one-day-ahead variance models
+(rolling windows, EWMA, GARCH, GJR-GARCH, a log-HAR regression and an LSTM, all fitted with the
+same Gaussian likelihood loss) are compared on five ETFs with an expanding-window walk-forward
+design: training 2005--2014, validation 2015--2019 for all tuning, and a single frozen test run
+on 2020--2026 (\NTest{} trading days). Estimated models beat EWMA on accuracy for most assets,
+but no model wins everywhere; the LSTM is most accurate for SPY and EFA, and GJR has the best
+average rank. Across \NPairs{} model--asset pairs, accuracy gains are strongly rank-correlated
+with better tracking of a volatility target ($\rho=\RhoTrack$) and unrelated to after-cost Sharpe
+gains ($\rho=\RhoSharpe$); only \NSharpeSigModels{} of \NSharpeCmpModels{} Sharpe differences have
+bootstrap intervals excluding zero. Two pre-specified secondary analyses sharpen this. By
+volatility regime, the LSTM's advantage in calm markets disappears under stress, where plain
+GARCH and HAR hold up best. A Monte Carlo study built only from 2005--2014 data shows that even a
+\emph{perfect} volatility forecast gains essentially no Sharpe over EWMA (median
+\McSharpeMedMin{} to \McSharpeMedMax{}; detection power \McPowerMin--\McPowerMax\%). Better
+volatility forecasts buy risk control, not risk-adjusted returns.
+\end{abstract}
+
+\section{Introduction and research question}
+\label{sec:intro}
+
+The drivers of asset prices are many, change over time and are partly unobservable, so forecasts
+of the \emph{direction} of tomorrow's return are unreliable. The \emph{magnitude} of moves is
+different: volatility clusters. On SPY in 2005--2014, the lag-1 autocorrelation of daily returns
+is \AcfRetLagOne{}, while that of squared returns is \AcfSqLagOne{} and decays slowly
+(Appendix Fig.~\ref{fig:acf}). This makes volatility the natural target for time-series
+forecasting in finance. It also raises the question this paper studies:
+
+\begin{quote}
+\emph{Do daily volatility models that are more accurate on a proper forecast loss also produce
+better volatility-targeted portfolios after transaction costs, and do their Value-at-Risk (VaR)
+forecasts stay calibrated in stress periods?}
+\end{quote}
+
+A positive answer would justify complex models such as LSTMs for portfolio management; a
+negative one would mean that accuracy gains, even statistically significant ones, should not
+be read as economic gains. Our contributions are:
+(i) a leakage-audited walk-forward comparison of seven models, from rolling windows to an LSTM,
+under one loss, one information set and one refit schedule, across five asset classes;
+(ii) direct measurement of how accuracy gains translate into two economic outcomes, volatility
+tracking and Sharpe ratio, with paired bootstrap inference;
+(iii) a regime-conditional analysis and a Monte Carlo ``oracle'' study, both specified before
+being run on test data, which separate low statistical power from absence of economic value.
+
+\section{Related work}
+\label{sec:related}
+
+ARCH and GARCH models \citep{engle1982,bollerslev1986} remain the benchmark for conditional
+variance; GJR-GARCH adds a larger response to negative shocks \citep{gjr1993}, and RiskMetrics'
+EWMA \citep{riskmetrics1996} is the industry default. \citet{hansenlunde2005} compare 330 ARCH-type
+models and find no evidence that GARCH(1,1) is beaten on exchange-rate data, but find it inferior
+to models with a leverage effect on IBM stock returns. The HAR model \citep{corsi2009} regresses volatility on
+daily, weekly and monthly realised volatility. Recurrent networks \citep{hochreiter1997} have been
+applied to volatility forecasting, often as hybrids with GARCH inputs \citep{kimwon2018}. For
+evaluation, \citet{patton2011} shows that QLIKE-type losses rank forecasts consistently when the
+volatility proxy is noisy, as with daily squared returns; we use the Diebold--Mariano test
+\citep{dieboldmariano1995}, Kupiec and Christoffersen VaR backtests \citep{kupiec1995,christoffersen1998}
+and the stationary bootstrap \citep{politisromano1994}. On economic value, \citet{fkr2001} find
+that volatility timing improves mean--variance portfolios, \citet{moreiramuir2017} report that
+volatility-managed factor portfolios earn higher Sharpe ratios, and \citet{cederburg2020} find that
+real-time versions of these strategies do not systematically outperform their unmanaged
+counterparts. Our study sits in this debate but varies the \emph{forecast model} while holding the
+strategy fixed.
+
+\section{Data and problem formulation}
+\label{sec:data}
+
+\textbf{Data.} Daily split- and dividend-adjusted closing prices for five liquid US-listed ETFs
+(SPY: US large caps; QQQ: US technology; TLT: long Treasuries; GLD: gold; EFA: developed ex-US
+equities) were downloaded once from Yahoo Finance via \texttt{yfinance} and frozen as a snapshot,
+because Yahoo revises adjusted history whenever a dividend is paid. An audit found no duplicate,
+missing, non-positive or weekend-dated prices and no dates lost when aligning the five calendars;
+the only multi-day gaps are real market closures (January 2007, Hurricane Sandy in October 2012).
+Extreme returns, such as GLD's $-10.8\%$ on 30 January 2026, were checked against news reports and kept.
+
+\textbf{Target and timing.} Let $r_t = 100\log(P_t/P_{t-1})$ be the percent log return earned on
+day $t$. At the close of day $t-1$ each model produces $\hat\sigma^2_t$, a forecast of the variance
+of $r_t$ using only $r_1,\dots,r_{t-1}$ (horizon one trading day; zero conditional mean, as in
+course Ch.~7.8). Forecasts are indexed by their target day, which makes the one-day shift explicit.
+Forecasts are scored with the per-day Gaussian negative log-likelihood
+\begin{equation}
+\ell_t = \log\hat\sigma^2_t + r_t^2/\hat\sigma^2_t ,
+\label{eq:nll}
+\end{equation}
+which ranks forecasts like QLIKE and is robust to the noisy proxy $r_t^2$ \citep{patton2011}.
+
+\textbf{Splits.} Training 2005--2014 (\NTrain{} days, including the 2008 crisis), validation
+2015--2019 (\NVal{} days) and test January 2020--October 2026 (\NTest{} days, including COVID-19,
+the 2022 rate shock and the 2025 tariff sell-off). All tuning used validation data only. The test
+stage ran \NTestRuns{} time; it refuses to run unless the configuration fingerprint matches the
+validated one, and every run is logged.
+
+\section{Methods}
+\label{sec:methods}
+
+\textbf{Models.} \emph{HV20/HV60}: mean of $r^2$ over the last 20/60 days. \emph{EWMA}:
+$\hat\sigma^2_t=0.94\,\hat\sigma^2_{t-1}+0.06\,r^2_{t-1}$, nothing estimated; it is the reference
+model. \emph{GARCH(1,1)} and \emph{GJR-GARCH(1,1,1)}:
+$\hat\sigma^2_t=\omega+(\alpha+\gamma\,\mathbb 1[r_{t-1}<0])r^2_{t-1}+\beta\hat\sigma^2_{t-1}$
+($\gamma=0$ for GARCH), quasi-MLE under positivity and stationarity constraints. \emph{HAR}: a
+log-linear HAR, $\log\hat\sigma^2_t=b+w^\top z_{t-1}$, with standardised features
+$\log(r^2+\epsilon)$ averaged over 1, 5 and 22 days plus $\min(r_{t-1},0)$, fitted by minimising
+mean~\eqref{eq:nll} plus a ridge penalty $\lambda\|w\|^2$ (a convex problem). \emph{LSTM}: one
+LSTM layer reads the last $L$ days of the same four features and a linear head outputs
+$\log\hat\sigma^2_t$; it is trained on~\eqref{eq:nll} with AdamW, gradient clipping and early
+stopping on the last 15\% of each fitting window (chronological). Three seeds, fixed in advance,
+are averaged in log-variance; no best seed is selected. All estimated models therefore minimise
+the same loss on the same information set.
+
+\textbf{Walk-forward.} Every model is re-estimated once per calendar year on all returns dated
+before 1 January (expanding window) and then forecasts each day of that year with frozen
+parameters. Feature standardisation and VaR quantiles use the fitting window only. A self-test
+perturbs all returns after a cut-off and verifies that every model's earlier forecasts are
+unchanged; it fails, as intended, on a deliberately leaky model.
+
+\textbf{Uses of the forecast.} \emph{VaR:} filtered historical simulation \citep{fhs1999},
+$\mathrm{VaR}^{\alpha}_t=-\hat\sigma_t\,q_\alpha(z)$, with $q_\alpha$ the empirical quantile of
+fitting-window standardised residuals $z=r/\hat\sigma$. \emph{Volatility targeting:} the
+weight held during day $t$ is $w_t=\min(2,\ \sigma^\ast/\hat\sigma_t)$, set at the close of
+$t-1$, with the rest in cash at zero interest. The target $\sigma^\ast$ is the median rolling
+63-day volatility of the training period. (Using the full-sample training volatility, which the
+2008 crisis inflates, made the leverage cap bind on 33--54\% of validation days for SPY and EFA;
+this was fixed during validation.) Net return is
+$w_tR_t-c\,|w_t-\tilde w_{t-1}|$, where $R_t$ is the simple return, $\tilde w_{t-1}$ is the
+previous weight after drifting with the market and $c=5$\,bp. \emph{Tracking} is the RMSE of
+$\log(\text{rolling 63-day realised strategy vol}/\sigma^\ast)$.
+
+\section{Experimental setup}
+\label{sec:setup}
+
+Validation selected the HAR penalty $\lambda=\HarLambda{}$ from five values and an LSTM with
+\LstmHidden{} hidden units and $L=\LstmSeq{}$ from four configurations, by pooled validation NLL
+(Appendix Table~\ref{tab:tuning}). An initial validation run showed that some LSTM fits hit the
+60-epoch limit; the limit was raised to 100 and validation was repeated before the test run. On
+test, the median fit stopped after \LstmMedianEpoch{} epochs and the longest after
+\LstmMaxEpochUsed{}. Forecast accuracy is compared with EWMA by a Diebold--Mariano test with
+Newey--West standard errors. Sharpe differences use a paired stationary bootstrap (2,000
+resamples, mean block 21 days). All models are scored on the same \NTest{} days per asset.
+
+\textbf{Secondary analyses (pre-specified, run after the main test).} Because the test period had
+been examined, the following were fully specified in code, run on validation first and then once
+on test, and are reported as secondary. (1) \emph{Regimes}: day $t$ is calm, normal or stressed
+according to the trailing 63-day volatility known at the close of $t-1$, with thresholds at the
+1/3 and 2/3 quantiles of the training period (SPY: \ThrSpyCalm\% and \ThrSpyNormal\% annualised).
+(2) \emph{Monte Carlo}: for each asset, GJR-GARCH and a constant mean $\mu$ are fitted to
+2005--2014 returns only, with shocks bootstrapped from that period's standardised residuals.
+\McPaths{} histories are simulated, each with a pre-sample as long as 2005--2019 (GJR and HAR are
+re-estimated on it) and a 1,717-day test block. Because the true variance is known, an
+\emph{Oracle} forecast can be run through the same backtest. Power is the share of paths whose
+95\% bootstrap interval for the Sharpe gain over EWMA lies above zero. The LSTM is excluded from
+the Monte Carlo because 2,500 retrainings are infeasible.
+
+\section{Results}
+\label{sec:results}
+
+\begin{table}[t]
+\centering
+\caption{Test-period forecast accuracy: mean NLL~\eqref{eq:nll} (lower is better; \textbf{bold} =
+best per asset). $^{*}$/$^{\dagger}$: better/worse than EWMA, Diebold--Mariano $p<0.05$. Mean rank
+is across the five assets.}
+\label{tab:acc}
+\small
+\input{tables/tab_accuracy}
+\end{table}
+
+\textbf{Accuracy (Table~\ref{tab:acc}).} The two rolling windows are the least accurate models on
+every asset. GARCH, GJR,
+HAR and LSTM beat EWMA on most assets, but no model wins everywhere: the LSTM is best on SPY and
+EFA, GJR on QQQ and GLD, and HAR on TLT, where nothing is significantly better than EWMA. GJR has
+the best mean rank (\BestRank). Estimated leverage effects are large for equities (SPY's $\gamma$
+ranges from \GammaSpyMin{} to \GammaSpyMax{} across refits) and near zero for TLT and GLD
+(Appendix Table~\ref{tab:gjr}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_key}
+\caption{Key result (test period). Each point is one model--asset pair, relative to EWMA. (a)
+Accuracy gains go with better volatility tracking. (b) Accuracy gains do not go with after-cost
+Sharpe gains; error bars are 95\% paired stationary-bootstrap intervals. Points are not
+independent, so $\rho$ is descriptive.}
+\label{fig:key}
+\end{figure}
+
+\textbf{From accuracy to portfolios (Fig.~\ref{fig:key}, Table~\ref{tab:strat}).} The central
+finding is a split. Accuracy gains are strongly rank-correlated with tracking improvements
+($\rho=\RhoTrack$) but not with Sharpe gains ($\rho=\RhoSharpe$). Only \NSharpeSigModels{} of
+\NSharpeCmpModels{} Sharpe differences exclude zero (\SigList), roughly what chance would produce
+across 30 comparisons, and the positive one favours HV20, one of the two least accurate models. Better forecasts also trade more: HAR has the
+best tracking but the highest turnover and the lowest average Sharpe. All targeted strategies
+reduce drawdowns relative to buy-and-hold (SPY: \SpyDdEwma\% vs.\ \SpyDdBh\%), but mostly through
+lower average exposure (SPY volatility \SpyVolEwma\% vs.\ \SpyVolBh\%), not forecast skill.
+
+\begin{table}[t]
+\centering
+\caption{Volatility-targeted strategies, test period, averaged over the five assets (after 5\,bp
+costs, cash at 0\%). Turnover is annual traded notional per unit of capital. Last column: number
+of assets whose 95\% bootstrap interval for Sharpe minus EWMA lies above/below zero. Per-asset
+values: Appendix Table~\ref{tab:stratfull}.}
+\label{tab:strat}
+\small
+\input{tables/tab_strategy}
+\end{table}
+
+\textbf{VaR.} With filtered historical simulation, 1\% VaR exceedance rates average \VarFhsMean\%,
+against \VarNormalMean\% under Gaussian quantiles; \VarFhsKupiecRej{} of \VarCells{} model--asset
+cells reject correct coverage at 5\%, all of them for TLT. TLT's exceedances are spread across the
+whole test period rather than concentrated in one episode, which suggests its 2020--2026 tails were
+fatter than in the fitting windows (Appendix Table~\ref{tab:var}). No cell rejects at the
+5\% VaR level.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_regimes}
+\caption{Secondary analysis 1, test period: mean NLL minus EWMA by volatility regime (bars: mean
+over assets; dots: individual assets). Regimes use trailing volatility known the previous
+day, with thresholds from 2005--2014.}
+\label{fig:reg}
+\end{figure}
+
+\textbf{Regimes (Fig.~\ref{fig:reg}).} Rankings depend on the regime. In calm markets the LSTM
+(\RegCalmLSTM) and GJR (\RegCalmGJR) gain most over EWMA (SPY: $p=\SpyCalmLSTMP$ and
+$p<0.001$). Under stress the LSTM is no better than EWMA (\RegStressedLSTM), while GARCH
+(\RegStressedGARCH) and HAR (\RegStressedHAR) hold up (SPY: $p=\SpyStressedGARCHP$ and
+$p=\SpyStressedHARP$). This reverses the validation period, where the LSTM did best under stress
+(\RegValStressedLSTM): its advantage in the milder stress episodes of 2015--2019 did not carry over
+to 2020--2026. The test period was also unusually turbulent: QQQ spent \QqqStressShare\% of test
+days in the ``stressed'' regime. Within-regime DM $p$-values are approximate, because regime days
+are not contiguous.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_mc}
+\caption{Secondary analysis 2: Monte Carlo from a GJR simulator fitted to 2005--2014. (a)
+Wealth of the EWMA-targeted SPY strategy over 40 simulated histories (thin lines), 5--95\% band
+and median, with the real 2020--2026 path. (b) Sharpe gain over EWMA across \McPaths{} paths for
+the Oracle (true variance) and estimated GJR; red diamonds show the real GJR result.}
+\label{fig:mc}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Monte Carlo (\McPaths{} paths per asset): median gains of the \emph{Oracle} over EWMA.
+$\Delta$NLL and $\Delta$Track: negative is better; $\Delta$Sharpe: positive is better. Power: share
+of paths whose 95\% bootstrap interval for $\Delta$Sharpe lies above zero. Last column: percentile
+of the real GJR Sharpe gain among the simulated GJR gains.}
+\label{tab:mc}
+\small
+\input{tables/tab_mc}
+\end{table}
+
+\textbf{Monte Carlo (Fig.~\ref{fig:mc}, Table~\ref{tab:mc}).} A perfect forecast improves NLL
+over EWMA on every asset and tracking on the three equity ETFs, yet gains no Sharpe: its median gain ranges from
+\McSharpeMedMin{} to \McSharpeMedMax{}, and its power is only \McPowerMin--\McPowerMax\%, so a test like ours would almost never detect
+it. Across paths, accuracy gains correlate with tracking improvements
+($\rho$ from \McRhoTrackMin{} to \McRhoTrackMax) far more than with Sharpe gains
+(\McRhoSharpeMin{} to \McRhoSharpeMax), reproducing Fig.~\ref{fig:key} in a world where the truth
+is known. The real Sharpe gains lie between the \McRealPctMin{}th and \McRealPctMax{}th
+percentiles of their simulated distributions; only \McRealPctOutliers{} of \McRealCells{} falls
+outside the central 95\%. That one is QQQ--HV20, the single positive significant result above,
+which is consistent with chance. The real TLT path ends below the simulated band (Appendix
+Fig.~\ref{fig:fanall}) because the simulator keeps the 2005--2014 mean return, while bonds fell
+after 2020.
+
+\textbf{Negative control.} Ridge and logistic forecasts of the \emph{mean} and \emph{sign} of $r_t$,
+using the same information and walk-forward, have out-of-sample $R^2$ between \CtlRtwoMin\% and
+\CtlRtwoMax\% relative to a zero forecast, and hit rates of \CtlHitMin--\CtlHitMax\%, never
+significantly above an always-predict-the-majority-direction baseline (smallest $p=\CtlBinomMin$).
+
+\section{Discussion and limitations}
+\label{sec:discussion}
+
+Once EWMA is in place, the remaining economic value of better daily volatility forecasts lies in
+\emph{risk control}: realised risk closer to target, and VaR that is calibrated for four of five
+assets. It does not lie in risk-adjusted return. The Monte Carlo shows this is not only a power
+problem: with a constant expected return, perfect volatility information over EWMA yields a median
+Sharpe gain near zero. A plausible reason is that EWMA already captures most of the useful timing,
+while sharper forecasts trade more; for SPY the Oracle's median turnover is \McTurnOracleSpy{}
+against EWMA's \McTurnEwmaSpy. This agrees with the real-time evidence of \citet{cederburg2020}. For model choice, the
+LSTM is competitive in calm periods but not robust in stress, so a simple GARCH or HAR is the safer
+default when stress matters most.
+
+\textbf{Limitations.} (i) $r_t^2$ is a noisy proxy; intraday realised volatility would sharpen the
+accuracy comparisons. (ii) Five ETFs and one 6.8-year test period limit generality; the regime and
+Monte Carlo analyses are secondary and were run after the main test had been seen. (iii) The
+strategy assumes 0\% cash and financing rates and a single cost level, and trades each asset
+separately rather than as a portfolio. (iv) The Monte Carlo assumes a constant mean and GJR dynamics
+and excludes the LSTM; markets in which expected returns vary with volatility could reward
+forecasts differently. (v) The LSTM was tuned over a small grid and given only return-based
+features.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+On five ETFs and a single frozen 2020--2026 test, estimated volatility models usually beat EWMA,
+but rankings depend on the asset and the regime, and a deep sequence model's edge does not survive
+stress. Forecast accuracy translates into better volatility targeting, not into Sharpe ratios, in
+real data and in simulations where the true volatility is known. Future work: multi-horizon
+forecasts with weekly or monthly rebalancing, multi-asset risk-based allocation, implied
+volatility as a benchmark, and training the network directly on tracking error, the objective
+that accuracy actually serves.
+
+\paragraph{Reproducibility.} Code: \codeurl. \texttt{vol\_project.py} contains the frozen pipeline
+(self-test, data, audit, validate, test) and \texttt{vol\_extensions.py} the two secondary analyses.
+\texttt{make\_paper\_assets.py} regenerates every table, figure and quoted number from the saved
+results. Raw prices are not redistributed; the data stage re-downloads them from Yahoo Finance.
+Test-run and extension logs record configuration fingerprints and timestamps.
+
+\paragraph{AI-use disclosure.} I chose the topic and research direction, directed the project and
+decided at each stage which designs, fixes and extensions to adopt. Claude (Anthropic) proposed the
+initial project design and pipeline stages and assisted with coding, testing and debugging, improving
+the visualizations, drafting this paper, and preparing the video slides and script. ChatGPT (OpenAI)
+was used to brainstorm possible extensions based on the existing pipeline. I ran all code on my own
+device on the frozen data snapshot, inspected the data audit and the hand-checked timing example,
+checked the reported numbers against the result files, confirmed that each cited source exists and
+supports the claim attributed to it, and can explain each equation, figure and conclusion.
+
+\begin{thebibliography}{99}\small
+\bibitem[Barone-Adesi et~al.(1999)]{fhs1999} G.~Barone-Adesi, K.~Giannopoulos and L.~Vosper. VaR without correlations for portfolios of derivative securities. \emph{Journal of Futures Markets}, 19(5):583--602, 1999.
+\bibitem[Bollerslev(1986)]{bollerslev1986} T.~Bollerslev. Generalized autoregressive conditional heteroskedasticity. \emph{Journal of Econometrics}, 31(3):307--327, 1986.
+\bibitem[Cederburg et~al.(2020)]{cederburg2020} S.~Cederburg, M.~S. O'Doherty, F.~Wang and X.~Yan. On the performance of volatility-managed portfolios. \emph{Journal of Financial Economics}, 138(1):95--117, 2020.
+\bibitem[Christoffersen(1998)]{christoffersen1998} P.~F. Christoffersen. Evaluating interval forecasts. \emph{International Economic Review}, 39(4):841--862, 1998.
+\bibitem[Corsi(2009)]{corsi2009} F.~Corsi. A simple approximate long-memory model of realized volatility. \emph{Journal of Financial Econometrics}, 7(2):174--196, 2009.
+\bibitem[Diebold and Mariano(1995)]{dieboldmariano1995} F.~X. Diebold and R.~S. Mariano. Comparing predictive accuracy. \emph{Journal of Business \& Economic Statistics}, 13(3):253--263, 1995.
+\bibitem[Engle(1982)]{engle1982} R.~F. Engle. Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation. \emph{Econometrica}, 50(4):987--1007, 1982.
+\bibitem[Fleming et~al.(2001)]{fkr2001} J.~Fleming, C.~Kirby and B.~Ostdiek. The economic value of volatility timing. \emph{Journal of Finance}, 56(1):329--352, 2001.
+\bibitem[Glosten et~al.(1993)]{gjr1993} L.~R. Glosten, R.~Jagannathan and D.~E. Runkle. On the relation between the expected value and the volatility of the nominal excess return on stocks. \emph{Journal of Finance}, 48(5):1779--1801, 1993.
+\bibitem[Hansen and Lunde(2005)]{hansenlunde2005} P.~R. Hansen and A.~Lunde. A forecast comparison of volatility models: does anything beat a GARCH(1,1)? \emph{Journal of Applied Econometrics}, 20(7):873--889, 2005.
+\bibitem[Hochreiter and Schmidhuber(1997)]{hochreiter1997} S.~Hochreiter and J.~Schmidhuber. Long short-term memory. \emph{Neural Computation}, 9(8):1735--1780, 1997.
+\bibitem[J.P. Morgan/Reuters(1996)]{riskmetrics1996} J.P. Morgan/Reuters. \emph{RiskMetrics --- Technical Document}, 4th edition, 1996.
+\bibitem[Kim and Won(2018)]{kimwon2018} H.~Y. Kim and C.~H. Won. Forecasting the volatility of stock price index: A hybrid model integrating LSTM with multiple GARCH-type models. \emph{Expert Systems with Applications}, 103:25--37, 2018.
+\bibitem[Kupiec(1995)]{kupiec1995} P.~H. Kupiec. Techniques for verifying the accuracy of risk measurement models. \emph{Journal of Derivatives}, 3(2):73--84, 1995.
+\bibitem[Moreira and Muir(2017)]{moreiramuir2017} A.~Moreira and T.~Muir. Volatility-managed portfolios. \emph{Journal of Finance}, 72(4):1611--1644, 2017.
+\bibitem[Patton(2011)]{patton2011} A.~J. Patton. Volatility forecast comparison using imperfect volatility proxies. \emph{Journal of Econometrics}, 160(1):246--256, 2011.
+\bibitem[Politis and Romano(1994)]{politisromano1994} D.~N. Politis and J.~P. Romano. The stationary bootstrap. \emph{Journal of the American Statistical Association}, 89(428):1303--1313, 1994.
+\end{thebibliography}
+
+\appendix
+\section{Additional results}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_acf}
+\caption{Motivation, training period only: autocorrelation of SPY returns (left) and squared
+returns (right). Dashed lines: $\pm1.96/\sqrt n$ (white-noise guide only).}
+\label{fig:acf}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_paths}
+\caption{SPY, 2020 (test period): one-day-ahead volatility forecasts of four models against the
+noisy proxy $|r_t|\sqrt{252}$.}
+\label{fig:paths}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{1\% VaR (filtered historical simulation), test period: exceedance rate in \% (nominal
+1.00). $^{*}$: Kupiec unconditional-coverage test rejects at 5\%; $^{\ddagger}$: Christoffersen
+independence test rejects at 5\%.}
+\label{tab:var}
+\small
+\input{tables/tab_var}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Volatility-targeted strategies by asset, test period.}
+\label{tab:stratfull}
+\small
+\resizebox{\linewidth}{!}{\input{tables/tab_strategy_full}}
+\end{table}
+
+\begin{table}[h]
+\centering
+\begin{minipage}{0.48\linewidth}
+\centering
+\caption{Validation tuning (pooled NLL, 2015--2019).}
+\label{tab:tuning}
+\small
+\resizebox{\linewidth}{!}{\input{tables/tab_tuning}}
+\end{minipage}\hfill
+\begin{minipage}{0.48\linewidth}
+\centering
+\caption{GJR estimates across the seven yearly test-period refits (min--max).}
+\label{tab:gjr}
+\small
+\resizebox{\linewidth}{!}{\input{tables/tab_gjr}}
+\end{minipage}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Validation-period (2015--2019) forecast accuracy, mean NLL (bold = best).}
+\label{tab:valacc}
+\small
+\input{tables/tab_val_accuracy}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/mc_fan_chart}
+\caption{Monte Carlo fan charts for all five assets: simulated wealth of the EWMA-targeted
+strategy (thin lines, 5--95\% band, median), the median Oracle path (dashed) and the real
+2020--2026 path (red).}
+\label{fig:fanall}
+\end{figure}
+
+\section{Remaining revision needs}
+For the final version (December 11): incorporate instructor feedback on this draft; tighten the
+results section and figure captions; add a sensitivity check of the strategy to the transaction-cost
+level and the leverage cap (specified on validation data first); and report per-asset regime tables.
+
+\section{Implementation details}
+GARCH/GJR: SLSQP from two starting points; the recursion is initialised with the mean of the first
+22 squared returns; all fits converged. HAR: L-BFGS-B with an analytic gradient; $\epsilon=0.01$.
+LSTM: PyTorch, batch 256, learning rate $10^{-3}$, weight decay $10^{-4}$, dropout 0.1, gradient-norm
+clip 1.0, patience 6, at most 100 epochs; the output bias starts at the log training variance.
+Diebold--Mariano: Bartlett kernel with lag $\lfloor 4(T/100)^{2/9}\rfloor$. The data audit counts
+\DivSPY, \DivQQQ, \DivTLT, \DivGLD{} and \DivEFA{} dividend events for SPY, QQQ, TLT, GLD and EFA,
+all absorbed by the adjusted prices.
+
+\end{document}
