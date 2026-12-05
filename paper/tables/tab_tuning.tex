@@ -1,0 +1,15 @@
+\begin{tabular}{llr}
+\toprule
+Model & Setting & Pooled validation NLL \\
+\midrule
+HAR & $\lambda$=0.0 & 0.57247 \\
+HAR & $\lambda$=0.0001 & 0.57246 \\
+HAR & $\lambda$=0.001 & 0.57239 \\
+HAR & $\lambda$=0.01 (selected) & 0.57176 \\
+HAR & $\lambda$=0.1 & 0.57231 \\
+LSTM & hidden=16,$L$=22 & 0.56660 \\
+LSTM & hidden=32,$L$=22 (selected) & 0.56234 \\
+LSTM & hidden=16,$L$=63 & 0.56674 \\
+LSTM & hidden=32,$L$=63 & 0.56628 \\
+\bottomrule
+\end{tabular}
