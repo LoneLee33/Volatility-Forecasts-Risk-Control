@@ -1,0 +1,33 @@
+[
+  {
+    "time": "2026-11-27T09:08:57",
+    "config_hash": "3cf68243889f",
+    "tuned": {
+      "har_lambda": 0.01,
+      "rnn": {
+        "hidden": 32,
+        "seq_len": 22
+      },
+      "rnn_cell": "lstm",
+      "selected_on": "validation years 2015-2019",
+      "assets": [
+        "SPY",
+        "QQQ",
+        "TLT",
+        "GLD",
+        "EFA"
+      ],
+      "config_hash": "3cf68243889f",
+      "created": "2026-11-27T08:51:43"
+    },
+    "assets": [
+      "SPY",
+      "QQQ",
+      "TLT",
+      "GLD",
+      "EFA"
+    ],
+    "use_rnn": true,
+    "synthetic": false
+  }
+]

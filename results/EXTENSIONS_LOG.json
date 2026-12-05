@@ -1,0 +1,33 @@
+[
+  {
+    "time": "2026-11-27T09:38:53",
+    "stage": "regimes",
+    "main_config_hash": "3cf68243889f",
+    "ext_config_hash": "526d1f632bc0",
+    "synthetic": false,
+    "split": "val"
+  },
+  {
+    "time": "2026-11-27T09:39:02",
+    "stage": "regimes",
+    "main_config_hash": "3cf68243889f",
+    "ext_config_hash": "526d1f632bc0",
+    "synthetic": false,
+    "split": "test"
+  },
+  {
+    "time": "2026-11-27T09:42:28",
+    "stage": "montecarlo",
+    "main_config_hash": "3cf68243889f",
+    "ext_config_hash": "526d1f632bc0",
+    "synthetic": false,
+    "n_paths": 500,
+    "assets": [
+      "SPY",
+      "QQQ",
+      "TLT",
+      "GLD",
+      "EFA"
+    ]
+  }
+]
