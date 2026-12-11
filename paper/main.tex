@@ -25,7 +25,7 @@
 \newcommand{\codeurl}{\url{https://github.com/LoneLee33/Volatility-Forecasts-Risk-Control}}
 % e.g. \newcommand{\videourl}{\url{https://...}}  and  \newcommand{\codeurl}{\url{https://github.com/...}}
 
-\title{Better Volatility Forecasts Buy Risk Control,\\ Not Returns}
+\title{Better Volatility Forecasts Improve Risk Targeting\\ but Show No Clear After-Cost Sharpe Gain}
 
 \author{%
   Lun Li\\
@@ -44,17 +44,18 @@ volatility-targeted portfolios after transaction costs. Seven one-day-ahead vari
 (rolling windows, EWMA, GARCH, GJR-GARCH, a log-HAR regression and an LSTM, all fitted with the
 same Gaussian likelihood loss) are compared on five ETFs with an expanding-window walk-forward
 design: training 2005--2014, validation 2015--2019 for all tuning, and a single frozen test run
-on 2020--2026 (\NTest{} trading days). Estimated models beat EWMA on accuracy for most assets,
-but no model wins everywhere; the LSTM is most accurate for SPY and EFA, and GJR has the best
-average rank. Across \NPairs{} model--asset pairs, accuracy gains are strongly rank-correlated
-with better tracking of a volatility target ($\rho=\RhoTrack$) and unrelated to after-cost Sharpe
-gains ($\rho=\RhoSharpe$); only \NSharpeSigModels{} of \NSharpeCmpModels{} Sharpe differences have
-bootstrap intervals excluding zero. Two pre-specified secondary analyses sharpen this. By
-volatility regime, the LSTM's advantage in calm markets disappears under stress, where plain
-GARCH and HAR hold up best. A Monte Carlo study built only from 2005--2014 data shows that even a
-\emph{perfect} volatility forecast gains essentially no Sharpe over EWMA (median
-\McSharpeMedMin{} to \McSharpeMedMax{}; detection power \McPowerMin--\McPowerMax\%). Better
-volatility forecasts buy risk control, not risk-adjusted returns.
+on 2020--2026 (\NTest{} trading days). Estimated models have lower loss than EWMA on most assets,
+though often not significantly, and no model wins everywhere; the LSTM is most accurate for SPY and EFA, and GJR has the best
+average rank. Across \NPairs{} dependent model--asset pairs, accuracy gains are descriptively
+rank-correlated with better tracking of a volatility target ($\rho=\RhoTrack$) but not with
+after-cost Sharpe gains ($\rho=\RhoSharpe$); only \NSharpeSigModels{} of \NSharpeCmpModels{}
+Sharpe differences have bootstrap intervals excluding zero. Two exploratory analyses, designed
+after the main test and reusing its period (so not an independent confirmation), are consistent
+with this. By volatility regime, the LSTM's calm-market advantage disappears under stress. In a
+Monte Carlo built only from 2005--2014 data, even a \emph{perfect} forecast has a median Sharpe
+gain over EWMA near zero (\McSharpeMedMin{} to \McSharpeMedMax{}), with detection power of only
+\McPowerMin--\McPowerMax\%. In this sample and simulation, better forecasts improved risk
+targeting but gave no clear after-cost Sharpe improvement; small gains cannot be ruled out.
 \end{abstract}
 
 \section{Introduction and research question}
@@ -80,8 +81,8 @@ be read as economic gains. Our contributions are:
 under one loss, one information set and one refit schedule, across five asset classes;
 (ii) direct measurement of how accuracy gains translate into two economic outcomes, volatility
 tracking and Sharpe ratio, with paired bootstrap inference;
-(iii) a regime-conditional analysis and a Monte Carlo ``oracle'' study, both specified before
-being run on test data, which separate low statistical power from absence of economic value.
+(iii) an exploratory regime analysis and Monte Carlo ``oracle'' study, designed after the main
+test and reusing its period, which help separate low power from absence of economic value.
 
 \section{Related work}
 \label{sec:related}
@@ -178,9 +179,9 @@ test, the median fit stopped after \LstmMedianEpoch{} epochs and the longest aft
 Newey--West standard errors. Sharpe differences use a paired stationary bootstrap (2,000
 resamples, mean block 21 days). All models are scored on the same \NTest{} days per asset.
 
-\textbf{Secondary analyses (pre-specified, run after the main test).} Because the test period had
-been examined, the following were fully specified in code, run on validation first and then once
-on test, and are reported as secondary. (1) \emph{Regimes}: day $t$ is calm, normal or stressed
+\textbf{Secondary analyses (exploratory, designed after the main test).} Each was fully
+specified in code and run on validation first, then once on test. Because they reuse the
+already-examined test period, they are not an independent confirmation. (1) \emph{Regimes}: day $t$ is calm, normal or stressed
 according to the trailing 63-day volatility known at the close of $t-1$, with thresholds at the
 1/3 and 2/3 quantiles of the training period (SPY: \ThrSpyCalm\% and \ThrSpyNormal\% annualised).
 (2) \emph{Monte Carlo}: for each asset, GJR-GARCH and a constant mean $\mu$ are fitted to
@@ -224,7 +225,8 @@ independent, so $\rho$ is descriptive.}
 
 \textbf{From accuracy to portfolios (Fig.~\ref{fig:key}, Table~\ref{tab:strat}).} The central
 finding is a split. Accuracy gains are strongly rank-correlated with tracking improvements
-($\rho=\RhoTrack$) but not with Sharpe gains ($\rho=\RhoSharpe$). Only \NSharpeSigModels{} of
+($\rho=\RhoTrack$) but not with Sharpe gains ($\rho=\RhoSharpe$); the pairs share assets,
+models and days, so these are descriptive, not tests. Only \NSharpeSigModels{} of
 \NSharpeCmpModels{} Sharpe differences exclude zero (\SigList), roughly what chance would produce
 across 30 comparisons, and the positive one favours HV20, one of the two least accurate models. Better forecasts also trade more: HAR has the
 best tracking but the highest turnover and the lowest average Sharpe. All targeted strategies
@@ -252,7 +254,7 @@ fatter than in the fitting windows (Appendix Table~\ref{tab:var}). No cell rejec
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/fig_regimes}
-\caption{Secondary analysis 1, test period: mean NLL minus EWMA by volatility regime (bars: mean
+\caption{Exploratory secondary analysis 1, test period (already examined): mean NLL minus EWMA by volatility regime (bars: mean
 over assets; dots: individual assets). Regimes use trailing volatility known the previous
 day, with thresholds from 2005--2014.}
 \label{fig:reg}
@@ -271,7 +273,7 @@ are not contiguous.
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/fig_mc}
-\caption{Secondary analysis 2: Monte Carlo from a GJR simulator fitted to 2005--2014. (a)
+\caption{Exploratory secondary analysis 2: Monte Carlo from a GJR simulator fitted to 2005--2014. (a)
 Wealth of the EWMA-targeted SPY strategy over 40 simulated histories (thin lines), 5--95\% band
 and median, with the real 2020--2026 path. (b) Sharpe gain over EWMA across \McPaths{} paths for
 the Oracle (true variance) and estimated GJR; red diamonds show the real GJR result.}
@@ -290,12 +292,13 @@ of the real GJR Sharpe gain among the simulated GJR gains.}
 \end{table}
 
 \textbf{Monte Carlo (Fig.~\ref{fig:mc}, Table~\ref{tab:mc}).} A perfect forecast improves NLL
-over EWMA on every asset and tracking on the three equity ETFs, yet gains no Sharpe: its median gain ranges from
+over EWMA on every asset and tracking on the three equity ETFs, yet shows no clear Sharpe gain: its median gain ranges from
 \McSharpeMedMin{} to \McSharpeMedMax{}, and its power is only \McPowerMin--\McPowerMax\%, so a test like ours would almost never detect
-it. Across paths, accuracy gains correlate with tracking improvements
-($\rho$ from \McRhoTrackMin{} to \McRhoTrackMax) far more than with Sharpe gains
-(\McRhoSharpeMin{} to \McRhoSharpeMax), reproducing Fig.~\ref{fig:key} in a world where the truth
-is known. The real Sharpe gains lie between the \McRealPctMin{}th and \McRealPctMax{}th
+it. Across paths, accuracy gains correlate more strongly with tracking improvements
+($\rho$ from \McRhoTrackMin{} to \McRhoTrackMax) than with Sharpe gains
+(\McRhoSharpeMin{} to \McRhoSharpeMax) in every model--asset cell, as in
+Fig.~\ref{fig:key}, although the Sharpe correlation is moderate (about 0.3--0.5) for the equity
+ETFs. The real Sharpe gains lie between the \McRealPctMin{}th and \McRealPctMax{}th
 percentiles of their simulated distributions; only \McRealPctOutliers{} of \McRealCells{} falls
 outside the central 95\%. That one is QQQ--HV20, the single positive significant result above,
 which is consistent with chance. The real TLT path ends below the simulated band (Appendix
@@ -310,19 +313,21 @@ significantly above an always-predict-the-majority-direction baseline (smallest 
 \section{Discussion and limitations}
 \label{sec:discussion}
 
-Once EWMA is in place, the remaining economic value of better daily volatility forecasts lies in
-\emph{risk control}: realised risk closer to target, and VaR that is calibrated for four of five
-assets. It does not lie in risk-adjusted return. The Monte Carlo shows this is not only a power
-problem: with a constant expected return, perfect volatility information over EWMA yields a median
-Sharpe gain near zero. A plausible reason is that EWMA already captures most of the useful timing,
+Once EWMA is in place, the clearest economic value of better daily volatility forecasts in this
+study lies in \emph{risk control}: realised risk closer to target, and VaR that is calibrated for
+four of five assets. We find no clear after-cost Sharpe improvement. Power is part of the
+reason: intervals are wide and consistent with zero, and an oracle gain would be detected in only
+\McPowerMin--\McPowerMax\% of paths. In our constant-mean simulator, even perfect information
+has a median Sharpe gain near zero, but this does not show that volatility forecasting can never
+improve Sharpe. A plausible reason for the small gains is that EWMA already captures most of the useful timing,
 while sharper forecasts trade more; for SPY the Oracle's median turnover is \McTurnOracleSpy{}
 against EWMA's \McTurnEwmaSpy. This agrees with the real-time evidence of \citet{cederburg2020}. For model choice, the
-LSTM is competitive in calm periods but not robust in stress, so a simple GARCH or HAR is the safer
-default when stress matters most.
+exploratory regime analysis suggests the LSTM is competitive in calm periods but was not robust
+in 2020--2026 stress, so GARCH or HAR looks like the safer default.
 
 \textbf{Limitations.} (i) $r_t^2$ is a noisy proxy; intraday realised volatility would sharpen the
-accuracy comparisons. (ii) Five ETFs and one 6.8-year test period limit generality; the regime and
-Monte Carlo analyses are secondary and were run after the main test had been seen. (iii) The
+accuracy comparisons. (ii) Five ETFs and one 6.8-year test limit generality and power. The regime and Monte Carlo
+analyses reuse the examined test period; confirmation needs fresh data (post-2026 or other assets). (iii) The
 strategy assumes 0\% cash and financing rates and a single cost level, and trades each asset
 separately rather than as a portfolio. (iv) The Monte Carlo assumes a constant mean and GJR dynamics
 and excludes the LSTM; markets in which expected returns vary with volatility could reward
@@ -332,19 +337,21 @@ features.
 \section{Conclusion}
 \label{sec:conclusion}
 
-On five ETFs and a single frozen 2020--2026 test, estimated volatility models usually beat EWMA,
-but rankings depend on the asset and the regime, and a deep sequence model's edge does not survive
-stress. Forecast accuracy translates into better volatility targeting, not into Sharpe ratios, in
-real data and in simulations where the true volatility is known. Future work: multi-horizon
+On five ETFs and a single frozen 2020--2026 test, estimated models usually have lower loss than EWMA,
+but rankings depend on the asset and the regime, and in an exploratory regime analysis the
+LSTM's edge did not survive stress. More accurate forecasts went with better volatility
+targeting, but we find no clear after-cost Sharpe improvement in this sample or in simulation;
+given the low power, this is absence of evidence for a Sharpe gain, not evidence that none exists. Future work: multi-horizon
 forecasts with weekly or monthly rebalancing, multi-asset risk-based allocation, implied
 volatility as a benchmark, and training the network directly on tracking error, the objective
-that accuracy actually serves.
+that accuracy appears to serve best.
 
 \paragraph{Reproducibility.} Code: \codeurl. \texttt{vol\_project.py} contains the frozen pipeline
 (self-test, data, audit, validate, test) and \texttt{vol\_extensions.py} the two secondary analyses.
 \texttt{make\_paper\_assets.py} regenerates every table, figure and quoted number from the saved
 results. Raw prices are not redistributed; the data stage re-downloads them from Yahoo Finance.
-Test-run and extension logs record configuration fingerprints and timestamps.
+The README documents the frozen snapshot (date, version, SHA-256 checksums) and the commands
+that rebuild Table~\ref{tab:acc}. Logs record configuration fingerprints and timestamps.
 
 \paragraph{AI-use disclosure.} I chose the topic and research direction, directed the project and
 decided at each stage which designs, fixes and extensions to adopt. Claude proposed the
