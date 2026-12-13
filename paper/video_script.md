@@ -1,23 +1,23 @@
-# Video script: Better Volatility Forecasts Improve Risk Targeting but Show No Clear Sharpe Gain
+# Video transcript: Better Volatility Forecasts Improve Risk Targeting but Show No Clear Sharpe Gain
 
-Lun Li. The same text is in each slide's speaker notes.
-Total: 504 words, about 3.6 minutes at a relaxed pace (140 words a minute).
+Lun Li. Matches the speaker notes in `Li_Lun_Slides_Final.pptx` and the online deck.
+Total: 630 words, about 4.5 minutes at a relaxed pace (140 words a minute); the limit is 5 minutes.
 
 ## Slide 1: Title  (~10 s)
 
 Hi, I’m Lun Li. My project asks whether more accurate volatility forecasts make better portfolios, comparing GARCH, HAR and LSTM models on five ETFs.
 
-## Slide 2: The question  (~23 s)
+## Slide 2: The question  (~33 s)
 
-Daily returns are close to unpredictable: on the left, SPY returns show almost no autocorrelation. But the size of moves is predictable: squared returns stay correlated for weeks. So my question is whether a more accurate volatility forecast gives a better portfolio after costs, and whether its risk estimates hold up in stress.
+Daily stock returns are close to unpredictable. On the left, SPY’s returns from 2005 to 2014 show almost no autocorrelation. But the size of moves is predictable: on the right, squared returns stay correlated for weeks. That’s volatility clustering, and it makes volatility the natural forecasting target. So my question is: if a model forecasts volatility more accurately, does a portfolio that uses it do better after costs, and do its risk estimates hold up in stress?
 
-## Slide 3: Data and methods  (~28 s)
+## Slide 3: Data and methods  (~55 s)
 
-I use daily prices for five ETFs from a frozen Yahoo snapshot. I train on 2005 to 2014, tune on 2015 to 2019, and test once on January 2020 to October 2026. Seven models forecast tomorrow’s variance, all trained on the same likelihood loss and refitted every year, using only past data. Each forecast drives a Value-at-Risk estimate and a volatility-targeted position with trading costs.
+I use daily adjusted prices for five ETFs: US large caps, tech, long Treasuries, gold and international stocks, downloaded once from Yahoo Finance and frozen. Training is 2005 to 2014, validation 2015 to 2019, and the test runs from January 2020 to October 2026, about seventeen hundred days, run exactly once. Seven models forecast tomorrow’s variance: two rolling windows, EWMA as the reference, GARCH, GJR-GARCH, a log-HAR regression and an LSTM. All the estimated models minimise the same likelihood loss and are refitted once a year. A forecast for day t only uses data up to the day before, and a self-test checks this by changing future data. Each forecast is used two ways: for Value-at-Risk, and to size a volatility-targeted position with five basis points of trading costs.
 
-## Slide 4: Result 1: no model wins everywhere  (~18 s)
+## Slide 4: Result 1: no model wins everywhere  (~34 s)
 
-First, no model wins everywhere. The LSTM is best for SPY and international stocks, GJR for tech and gold, and HAR for bonds, and only two of these gains are significant against EWMA. Value-at-Risk is well calibrated except for long Treasuries.
+First result: no model wins everywhere. The LSTM is most accurate for SPY and international stocks, GJR for tech and gold, and HAR for bonds. Only two of these best-model gains are statistically significant against EWMA. The rolling windows are the least accurate everywhere, and GJR has the best average rank across assets. For risk estimates, the 1% Value-at-Risk is close to its target for every asset except long Treasuries, where losses broke through more often than they should.
 
 ## Slide 5: Result 2: accuracy goes with risk targeting, not Sharpe (descriptive)  (~34 s)
 
